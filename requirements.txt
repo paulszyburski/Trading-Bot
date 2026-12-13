@@ -1,0 +1,5 @@
+yfinance
+openai>=2
+pydantic>=2
+python-dotenv
+exchange-calendars>=4.5

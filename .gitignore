@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+/core/news.sqlite3*
+/portfolio.sqlite3*
