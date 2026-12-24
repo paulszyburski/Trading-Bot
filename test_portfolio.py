@@ -62,6 +62,16 @@ class PaperTests(unittest.TestCase):
             self.assertEqual(len(positions(db)), 10)
             self.assertEqual(balance(db), 0)
 
+    def test_descriptive_decision_report(self):
+        with closing(connect(":memory:")) as db:
+            output = process(db, "ABC", self.bar, self.prices)
+            self.assertIn("ABC", output)
+            self.assertIn("Price", output)
+            self.assertIn("SMA(5)", output)
+            self.assertIn("Strategy   BUY", output)
+            self.assertIn("Decision   BUY", output)
+            self.assertIn("opened", output)
+
 class BitcoinTests(unittest.TestCase):
     def test_weekend(self):
         from unittest.mock import patch

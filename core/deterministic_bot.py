@@ -33,7 +33,10 @@ def decide(state: StockState) -> Literal["BUY", "SELL", "HOLD"]:
     if state.invested == 0:
         if state.profit or state.days_held:
             raise ValueError("An empty position must have zero profit and days held.")
-        if mean(closes[-6:-1]) <= mean(closes[:-1]) and fast > slow:
+        # Scans may run less often than the candle interval. Enter while the
+        # short average is above the long average instead of requiring the
+        # crossover to occur on the single most recent candle.
+        if fast > slow:
             return "BUY"
         return "HOLD"
 

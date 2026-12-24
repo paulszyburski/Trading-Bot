@@ -4,10 +4,14 @@ from unittest.mock import Mock, patch
 
 from core.llm import Review, analyze
 from core.decision import combine, make_decision
-from core.deterministic_bot import StockState
+from core.deterministic_bot import StockState, decide
 
 
 class NewsTests(unittest.TestCase):
+    def test_existing_bullish_trend_is_buy(self):
+        prices = [100] * 15 + [101] * 6
+        self.assertEqual(decide(StockState(prices)), "BUY")
+
     @patch("core.llm.review_news", return_value={"sentiment": "negative"})
     def test_combined(self, review):
         result = make_decision("ABC", StockState([100] * 20 + [101]), ["chips"])

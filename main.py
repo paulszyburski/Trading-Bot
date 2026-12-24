@@ -13,14 +13,17 @@ DB = Path(__file__).with_name("portfolio.sqlite3")
 
 
 def demo():
-    print("DEMO | Synthetic prices, temporary account, no API calls")
+    print("\nDEMO — synthetic prices, temporary account, no API calls")
+    print("=" * 70)
     with closing(connect(":memory:")) as db:
         closes = [100.] * 20
         for i, price in enumerate([101., 105., 113.]):
             closes.append(price)
             bar = datetime(2026, 1, 5, 15, tzinfo=timezone.utc) + timedelta(minutes=5*i)
-            print("DEMO", process(db, "DEMO", bar, closes, lambda _: {"sentiment": "neutral"}))
+            print(process(db, "DEMO", bar, closes, lambda _: {"sentiment": "neutral"}))
             report(db)
+            if i < 2:
+                print()
 
 
 def market_open(symbol, calendar, minute):
@@ -53,8 +56,13 @@ def cycle(db, symbols, use_llm):
     def tradable(symbol):
         return market_open(symbol, calendar, pd.Timestamp.now("UTC").floor("min"))
 
-    if not tradable("SPY"):
-        print("US stocks closed. Bitcoin remains eligible for paper trading.")
+    stock_market_open = tradable("SPY")
+    print("\nPAPER-TRADING SCAN")
+    print("=" * 70)
+    print(f"US market: {'OPEN' if stock_market_open else 'CLOSED'} | "
+          f"News review: {'ON' if use_llm else 'OFF'} | Symbols: {', '.join(symbols)}")
+    if not stock_market_open:
+        print("US stocks will be skipped; BTC-USD remains eligible when requested.")
     review = None
     if use_llm:
         from core.llm import review_news
@@ -71,13 +79,15 @@ def cycle(db, symbols, use_llm):
         try:
             bar, closes = quote(symbol, calendar)
         except Exception as exc:
-            print(f"{symbol} SKIP {exc}", file=sys.stderr)
+            print(f"SKIP {symbol}: quote unavailable — {exc}", file=sys.stderr)
             failed.append(symbol)
             continue
         if tradable(symbol):
-            print(symbol, process(db, symbol, bar, closes, review))
+            print(process(db, symbol, bar, closes, review))
     if failed:
-        print("Saved marks may be stale for " + ", ".join(failed), file=sys.stderr)
+        print("Warning: saved position values may be stale for " + ", ".join(failed), file=sys.stderr)
+    print("\nACCOUNT SUMMARY")
+    print("=" * 70)
     return bool(failed)
 
 

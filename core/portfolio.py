@@ -2,6 +2,7 @@
 import json
 import sqlite3
 from datetime import date, timezone
+from statistics import mean
 
 from .decision import combine
 from .deterministic_bot import StockState, decide
@@ -9,6 +10,51 @@ from .deterministic_bot import StockState, decide
 START = 10_000.0
 LIMIT = START / 10
 FEE = 0.001
+
+
+def _pct(change, base):
+    return change / base * 100 if base else 0.0
+
+
+def _decision_report(symbol, bar, closes, state, signal, news, action,
+                     price, delta, fee, shares, cost, realized):
+    """Build a compact explanation of one stock's full decision path."""
+    fast = mean(closes[-5:])
+    slow = mean(closes[-20:])
+    previous = float(closes[-2])
+    period_start = float(closes[-21])
+    trend = "bullish" if fast > slow else "bearish" if fast < slow else "flat"
+    position = "none"
+    if state.invested:
+        position = (
+            f"${state.invested:,.2f} cost | {state.days_held}d held | "
+            f"P/L {state.profit:+,.2f} ({_pct(state.profit, state.invested):+.2f}%)"
+        )
+
+    if news:
+        sentiment = news.get("sentiment", "n/a")
+        detail = news.get("explanation") or news.get("error") or news.get("reason")
+        news_line = f"{sentiment}" + (f" — {detail}" if detail else "")
+    else:
+        news_line = "not requested"
+
+    if action == "BUY":
+        result = f"opened {shares:.5f} shares for ${cost:,.2f} (fee ${fee:,.2f})"
+    elif action == "SELL":
+        result = f"closed position | cash {delta:+,.2f} | realized P/L {realized:+,.2f}"
+    else:
+        result = "no account change"
+
+    return "\n".join((
+        f"┌─ {symbol}  {bar.isoformat()}",
+        f"│ Price      ${price:,.2f} | candle {_pct(price - previous, previous):+.2f}% "
+        f"| 20-bar {_pct(price - period_start, period_start):+.2f}%",
+        f"│ Trend      {trend} | SMA(5) ${fast:,.2f} vs SMA(20) ${slow:,.2f}",
+        f"│ Position   {position}",
+        f"│ Strategy   {signal} | News: {news_line}",
+        f"│ Decision   {action} — {result}",
+        "└" + "─" * 68,
+    ))
 
 
 def connect(path):
@@ -74,8 +120,10 @@ def process(db, symbol, bar, closes, review=None):
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
             (symbol, bar.isoformat(), price, signal, json.dumps(news), action, fee,
              delta, shares, cost, bought, realized))
-        reason = news.get("error") or news.get("sentiment") or news.get("reason", "")
-        return f"{action} at {price:.2f} | cash change {delta:+.2f} {reason}".strip()
+        return _decision_report(
+            symbol, bar, closes, state, signal, news, action,
+            price, delta, fee, shares, cost, realized,
+        )
 
 
 def report(db):
